@@ -4,62 +4,60 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
 **Harden Agent Version:** `2`
 
-Action **chuhlomin--render-template/v1.13** was hardened automatically. 4 finding(s) were identified and resolved across 1 iteration(s).
+Action **chuhlomin--render-template/v1.13** was hardened automatically. 2 finding(s) were identified and resolved across 2 iteration(s).
 
 ## Findings Fixed
 
 ### unpinned-uses (severity: high)
 
-action.yml is a Docker action whose runs.image uses a mutable tag instead of a SHA digest: image: "docker://ghcr.io/chuhlomin/render-template:v1.13". It should be pinned to a digest, e.g. ghcr.io/chuhlomin/render-template@sha256:<digest> # v1.13.
+Docker action runs.image uses a mutable tag instead of a SHA digest: `image: "docker://ghcr.io/chuhlomin/render-template:v1.13"`. Pin it to the digest instead, e.g. ghcr.io/chuhlomin/render-template@sha256:<digest> # v1.13.
 
 Locations:
 
 - `action.yml:37`
 
-### script-injection (severity: high)
+### prior-fix (severity: high)
 
-Rule (a): binary/action.yml step 'Download binary' puts GitHub expressions straight into the run: script: `OS=$(echo "${{ runner.os }}" | tr ...)` and `ARCH=$(echo "${{ runner.arch }}" | tr ...)`. Use the $RUNNER_OS and $RUNNER_ARCH env vars instead.
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/action.yml b/action.yml
+index 1934780..9eceb82 100644
+--- a/action.yml
++++ b/action.yml
+@@ -34,4 +34,4 @@ outputs:
+ 
+ runs:
+   using: docker
+-  image: "docker://ghcr.io/chuhlomin/render-template:v1.13"
++  image: "docker://ghcr.io/chuhlomin/render-template:v1.13@sha256:41e619a40f9db32747557eb8d3bc04f95c49d72dd7abb821b4ca880ffb3238b7"
 
-Locations:
-
-- `binary/action.yml:46`
-- `binary/action.yml:48`
-
-### script-injection (severity: high)
-
-Rule (a): binary/action.yml step 'Run' puts an expression straight into the run: command: `run: "${{ env.RENDER_TEMPLATE_BIN }}"`. Use the shell variable instead, e.g. run: '"$RENDER_TEMPLATE_BIN"'.
-
-Locations:
-
-- `binary/action.yml:114`
-
-### github-env-injection (severity: high)
-
-binary/action.yml step 'Download binary' writes `echo "RENDER_TEMPLATE_BIN=$DEST/$BINARY" >> "$GITHUB_ENV"` with no sanitization. DEST is built from the inherited env var $RUNNER_TEMP, and BINARY is built from the runner.os/runner.arch expressions. Neither is passed through printf '%s' ... | tr -d '\n\r' before the write.
+```
 
 Locations:
 
-- `binary/action.yml:103`
+- `action.yml`
 
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** unpinned-uses, script-injection, github-env-injection
+**Fixes applied:** unpinned-uses, prior-fix
 
 **Notes:**
 
-Fixed all four findings.
+Pinned runs.image to its digest: docker://ghcr.io/chuhlomin/render-template:v1.13@sha256:41e619a40f9db32747557eb8d3bc04f95c49d72dd7abb821b4ca880ffb3238b7. I kept the docker:// scheme and the v1.13 tag. The digest came from a registry lookup and matches the one the previous harden used.
 
-- action.yml: pinned the image by digest and kept the docker:// scheme and the tag: docker://ghcr.io/chuhlomin/render-template:v1.13@sha256:41e619a40f9db32747557eb8d3bc04f95c49d72dd7abb821b4ca880ffb3238b7.
-- binary/action.yml, 'Download binary' step: OS and ARCH now come from $RUNNER_OS and $RUNNER_ARCH instead of inline ${{ runner.os }} / ${{ runner.arch }} expressions. The binary path is passed through tr -d '\n\r' before it is written to $GITHUB_ENV.
-- binary/action.yml, 'Run' step: now runs '"$RENDER_TEMPLATE_BIN"' instead of an inline expression.
+### Iteration 1
 
-One change goes beyond the findings: ACTION_REPO and ACTION_REF are now fixed values, chuhlomin/render-template and the upstream commit c7bbd9cfdcdfe6ad595c5185286862c6f22567b4. They used to come from github.action_repository and github.action_ref, which name the mirror, and the binary releases this step downloads are published upstream. The script's existing commit-SHA branch then looks for an upstream release tag pointing at that commit. I have not checked that one exists; if none does, the step stops with 'No release tag points to commit ...'. Nothing was run or tested.
+**Fixes applied:** publish-gate
+
+**Notes:**
+
+In binary/action.yml, the "Download binary" step took ACTION_REPO and ACTION_REF from github.action_repository and github.action_ref. On the mirror those name the mirror repository and one of its commits, and the mirror has no releases with upstream's assets. Both are now quoted literals: 'chuhlomin/render-template' (from action_name) and 'v1.13' (upstream_version). Everything else in the script is unchanged, including the fallback for an unset repository and the code that maps a commit to a release tag. That code no longer runs for 'v1.13', since it only applies to a 40-character commit SHA. I haven't run the action to confirm the download now works.
 

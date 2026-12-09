@@ -58,8 +58,8 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         # Binaries are published by upstream; the mirror repository has no releases.
-        ACTION_REPO: chuhlomin/render-template
-        ACTION_REF: c7bbd9cfdcdfe6ad595c5185286862c6f22567b4
+        ACTION_REPO: 'chuhlomin/render-template'
+        ACTION_REF: 'v1.13'
       run: |
         OS=$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')
         [ "$OS" = "macos" ] && OS="darwin"
